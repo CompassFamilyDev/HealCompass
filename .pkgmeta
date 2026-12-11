@@ -1,0 +1,7 @@
+package-as: HealCompass
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+ignore:
+  - README.md
+  - ANLEITUNG.md

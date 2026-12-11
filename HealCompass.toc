@@ -13,7 +13,6 @@
 ## AddonCompartmentFunc: HealCompass_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: HealCompass_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: HealCompass_OnCompartmentLeave
-## X-Curse-Project-ID: 1861871
 
 Locales\Init.lua
 Locales\deDE.lua

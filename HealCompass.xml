@@ -1,9 +1,0 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
-	<!-- Secure unit button used by the group header. Visuals are added in Frames.lua. -->
-	<Button name="HealCompassUnitButtonTemplate" virtual="true" inherits="SecureUnitButtonTemplate">
-		<Size x="96" y="44"/>
-		<Scripts>
-			<OnLoad>self:RegisterForClicks("AnyUp")</OnLoad>
-		</Scripts>
-	</Button>
-</Ui>

@@ -1,6 +1,6 @@
 # HealCompass
 
-## 1.6.1
+## 1.6.0
 English
 - Fixed: "auras cannot be accessed when secret" errors; auras are now drawn by Blizzard's aura containers
 - New: name position can be chosen

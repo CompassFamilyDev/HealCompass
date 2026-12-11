@@ -3,7 +3,7 @@
 ## Notes: Clean click-heal party and raid frames. Click-casting, HoTs, dispels and heal prediction in one clear menu.
 ## Notes-deDE: Übersichtliche Klick-Heil-Rahmen für Gruppe und Schlachtzug. Klickzauber, HoTs, Dispels und Heilvorhersage in einem klaren Menü.
 ## Author: streamontobi
-## Version: 1.6.0
+## Version: 1.6.1
 ## X-Copyright: Copyright (c) 2026 streamontobi. All Rights Reserved.
 ## X-License: All Rights Reserved
 ## X-Category: Healer, Unit Frames

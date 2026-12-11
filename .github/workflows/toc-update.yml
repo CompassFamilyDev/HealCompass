@@ -1,0 +1,22 @@
+# checks daily for a new WoW patch and opens a pull request with the new Interface number
+name: TOC update
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  toc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: p3lim/toc-interface-updater@v4
+        with:
+          flavor: retail
+      - uses: peter-evans/create-pull-request@v8
+        with:
+          title: Update Interface version
+          commit-message: Update Interface version
+          branch: toc-update

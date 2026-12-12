@@ -129,15 +129,15 @@ local function CheckBox(page, x, y, text, key, kind, tip)
 	local label = Text(b, text, 12)
 	label:SetPoint("LEFT", box, "RIGHT", 8, 0)
 	b:SetScript("OnClick", function()
-		ns.db[key] = not ns.db[key]
-		mark:SetShown(ns.db[key])
+		ns.dbRaw[key] = not ns.dbRaw[key]
+		mark:SetShown(ns.dbRaw[key])
 		Changed(kind)
 		ns.RefreshOptions()
 	end)
 	b:SetScript("OnEnter", function() box:SetBackdropBorderColor(A[1], A[2], A[3], 1) end)
 	b:SetScript("OnLeave", function() box:SetBackdropBorderColor(LINE[1] + 0.1, LINE[2] + 0.1, LINE[3] + 0.1, 1) end)
 	Tooltip(b, tip)
-	OnRefresh(function() mark:SetShown(ns.db[key] and true or false) end)
+	OnRefresh(function() mark:SetShown(ns.dbRaw[key] and true or false) end)
 	return b
 end
 
@@ -178,25 +178,25 @@ local function Slider(page, x, y, text, key, minV, maxV, step, kind, fmt)
 		v = math.floor(v / step + 0.5) * step
 		if step < 1 then v = tonumber(string.format("%.2f", v)) end
 		Show(v)
-		if ns.db[key] ~= v then
-			ns.db[key] = v
+		if ns.dbRaw[key] ~= v then
+			ns.dbRaw[key] = v
 			Changed(kind)
 		end
 	end)
 	s:EnableMouseWheel(true)
 	s:SetScript("OnMouseWheel", function(self, d)
-		local v = math.min(maxV, math.max(minV, ns.db[key] + d * step))
+		local v = math.min(maxV, math.max(minV, ns.dbRaw[key] + d * step))
 		if step < 1 then v = tonumber(string.format("%.2f", v)) end
-		ns.db[key] = v
+		ns.dbRaw[key] = v
 		busy = true; self:SetValue(v); busy = false
 		Show(v)
 		Changed(kind)
 	end)
 	OnRefresh(function()
 		busy = true
-		s:SetValue(ns.db[key])
+		s:SetValue(ns.dbRaw[key])
 		busy = false
-		Show(ns.db[key])
+		Show(ns.dbRaw[key])
 	end)
 	return f
 end
@@ -220,7 +220,7 @@ local function Segment(page, x, y, text, key, options, kind, width)
 		b.text:SetPoint("CENTER")
 		b.value = opt[1]
 		b:SetScript("OnClick", function()
-			ns.db[key] = opt[1]
+			ns.dbRaw[key] = opt[1]
 			Changed(kind)
 			ns.RefreshOptions()
 		end)
@@ -229,7 +229,7 @@ local function Segment(page, x, y, text, key, options, kind, width)
 	end
 	OnRefresh(function()
 		for _, b in ipairs(btns) do
-			local on = ns.db[key] == b.value
+			local on = ns.dbRaw[key] == b.value
 			b:SetBackdropColor(on and A[1] * 0.35 or 0.1, on and A[2] * 0.35 or 0.11, on and A[3] * 0.35 or 0.125, 1)
 			b:SetBackdropBorderColor(on and A[1] or LINE[1], on and A[2] or LINE[2], on and A[3] or LINE[3], 1)
 			b.text:SetTextColor(on and 1 or 0.7, on and 1 or 0.7, on and 1 or 0.7)
@@ -244,51 +244,6 @@ local function Note(page, x, y, text, w)
 	fs:SetWidth(w or 540)
 	fs:SetWordWrap(true)
 	return fs
-end
-
-------------------------------------------------------------------------
--- Page: Quick start
-------------------------------------------------------------------------
-local PRESETS = {
-	DUNGEON = { width = 120, height = 52, growth = "DOWN", groupBy = "ROLE", hotSize = 16, debuffSize = 18, maxHots = 4, maxDebuffs = 3, fontSize = 12, healthText = "PERCENT", powerBar = "HEALER" },
-	RAID    = { width = 90, height = 42, growth = "DOWN", groupBy = "GROUP", hotSize = 12, debuffSize = 14, maxHots = 3, maxDebuffs = 2, fontSize = 10, healthText = "PERCENT", powerBar = "HEALER" },
-	COMPACT = { width = 74, height = 30, growth = "DOWN", groupBy = "GROUP", hotSize = 10, debuffSize = 12, maxHots = 2, maxDebuffs = 2, fontSize = 9, healthText = "NONE", powerBar = "NONE" },
-}
-
-local function Card(page, x, y, w, h, title, desc)
-	local f = CreateFrame("Frame", nil, page, "BackdropTemplate")
-	f:SetSize(w, h)
-	f:SetPoint("TOPLEFT", x, y)
-	f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-	f:SetBackdropColor(PANEL[1], PANEL[2], PANEL[3], 1)
-	f:SetBackdropBorderColor(LINE[1], LINE[2], LINE[3], 1)
-	local t = Text(f, title, 13, 1, 1, 1)
-	t:SetPoint("TOPLEFT", 12, -10)
-	if desc then
-		local d = Text(f, desc, 11, 0.62, 0.65, 0.68)
-		d:SetPoint("TOPLEFT", 12, -30)
-		d:SetWidth(w - 24)
-		d:SetWordWrap(true)
-	end
-	return f
-end
-
-local function BuildQuickStart(page)
-	local intro = Text(page, L["Two steps and you are ready to heal."], 14, 1, 1, 1)
-	intro:SetPoint("TOPLEFT", 0, 0)
-
-	local c2 = Card(page, 0, -30, 556, 86, "1  " .. L["Place the frames"], L["Unlock, drag the green bar to where you want the frames, then lock them again."])
-	local lockBtn = Button(c2, "", 170, 24, function() ns.SetLocked(not ns.db.locked) end, true)
-	lockBtn:SetPoint("BOTTOMLEFT", 12, 12)
-	OnRefresh(function() lockBtn.text:SetText(ns.db.locked and L["Unlock frames"] or L["Lock frames"]) end)
-	Button(c2, L["Preview: party"], 170, 24, function() ns.SetTestMode(ns.testMode == 5 and nil or 5) end):SetPoint("BOTTOMLEFT", 194, 12)
-	Button(c2, L["Preview: raid"], 170, 24, function() local n = ns.db.raidGroups * 5; ns.SetTestMode(ns.testMode == n and nil or n) end):SetPoint("BOTTOMLEFT", 376, 12)
-
-	local c3 = Card(page, 0, -126, 556, 86, "2  " .. L["Set up click-casting"], L["Choose which spell each mouse button casts on the player under your cursor."])
-	Button(c3, L["Open click-casting"], 170, 24, function() ns.ShowPage(2) end, true):SetPoint("BOTTOMLEFT", 12, 12)
-
-	local tips = Note(page, 0, -230, L["Tip: /hc opens this window, /hc test toggles the preview, /hc unlock lets you move the frames."])
-	tips:SetTextColor(0.55, 0.58, 0.6)
 end
 
 ------------------------------------------------------------------------
@@ -558,87 +513,115 @@ local function BuildClickCast(page)
 end
 
 ------------------------------------------------------------------------
--- Simple pages (default). Everything else lives behind "Advanced options".
+-- Party and raid pages
 ------------------------------------------------------------------------
-local function BuildLookSimple(page)
-	local L1, R1 = 0, 300
-	Section(page, L["Group"], L1, 0)
-	Slider(page, L1, -24, L["Width"], "width", 50, 200, 1, "layout")
-	Slider(page, L1, -70, L["Height"], "height", 20, 90, 1, "layout")
-
-	Section(page, L["Raid"], R1, 0)
-	Slider(page, R1, -24, L["Total width"], "raidWidth", 200, 1600, 10, "layout")
-	Slider(page, R1, -70, L["Total height"], "raidHeight", 100, 800, 10, "layout")
-	Slider(page, R1, -116, L["Raid groups"], "raidGroups", 1, 8, 1, "layout", function(v) return "1 - " .. v end)
-
-	Section(page, L["Style"], L1, -176)
-	Segment(page, L1, -200, L["Bar colour"], "colorMode", {
-		{ "CLASS", L["Class"] }, { "DARK", L["Dark"] }, { "GREEN", L["Green"] }, { "GRADIENT", L["Health"], L["Red to green by health."] },
-	}, "visual")
-	Segment(page, R1, -200, L["Sort by"], "groupBy", { { "GROUP", L["Group"] }, { "ROLE", L["Role"], L["Tanks first, then healers, then damage."] }, { "CUSTOM", L["My order"], L["Main tanks first, then your order: /hc order Name1 Name2"] } }, "layout")
-
-	Note(page, L1, -320, L["More settings: tick Advanced options at the bottom left."])
-	Segment(page, 0, -250, L["Name position"], "namePos", { { "AUTO", L["Auto"] }, { "TOP", L["Top"] }, { "CENTER", L["Center"] }, { "BOTTOM", L["Bottom"] }, { "LEFT", L["Left"] } }, "layout", 300)
+local function SortOptions()
+	return { { "GROUP", L["Group"] }, { "ROLE", L["Role"], L["Tanks first, then healers, then damage."] },
+		{ "CUSTOM", L["My order"], L["Main tanks first, then your order: /hc order Name1 Name2"] } }
 end
 
-local function BuildIndicatorsSimple(page)
-	local L1, R1 = 0, 300
-	Section(page, L["Health"], L1, 0)
-	Segment(page, L1, -24, L["Health text"], "healthText", { { "NONE", L["Off"] }, { "PERCENT", L["Percent"] }, { "DEFICIT", L["Missing"] } }, "visual")
-	CheckBox(page, L1, -74, L["Incoming heals"], "showIncoming", "visual")
-	CheckBox(page, L1, -98, L["Shields (absorbs)"], "showAbsorb", "visual")
-
-	Section(page, L["Buffs & debuffs"], R1, 0)
-	CheckBox(page, R1, -24, L["My HoTs and shields"], "showHots", "visual", L["Shown top right."])
-	CheckBox(page, R1, -48, L["Debuffs"], "showDebuffs", "visual", L["Shown bottom left."])
-	CheckBox(page, R1, -72, L["Colour frame when I can dispel"], "dispelGlow", "visual")
-	CheckBox(page, R1, -96, L["Boss mechanics (private auras)"], "privateAuras", "visual", L["Raid and dungeon mechanics that only Blizzard can show, in the frame centre."])
-
-	Section(page, L["Other"], L1, -140)
-	CheckBox(page, L1, -164, L["Highlight my target"], "targetBorder", "visual")
-	CheckBox(page, L1, -188, L["Role icon"], "showRole", "visual")
-
-	Note(page, L1, -240, L["More settings: tick Advanced options at the bottom left."])
-end
-
-------------------------------------------------------------------------
--- Page: Look
-------------------------------------------------------------------------
 local function PctFmt(v) return math.floor(v * 100 + 0.5) .. "%" end
 
-local function BuildLook(page)
+-- style settings; the raid page uses the same block with "raid_" keys.
+-- Rarely changed things sit under "Fine-tuning".
+local function StyleContent(page, y, pre)
 	local L1, R1 = 0, 300
-	Section(page, L["Size"], L1, 0)
-	Slider(page, L1, -24, L["Width"], "width", 50, 200, 1, "layout")
-	Slider(page, L1, -70, L["Height"], "height", 20, 90, 1, "layout")
-	Slider(page, L1, -116, L["Spacing"], "spacing", 0, 12, 1, "layout")
-	Slider(page, L1, -162, L["Scale"], "scale", 0.5, 2, 0.05, "layout", PctFmt)
-
-	Section(page, L["Arrangement"], R1, 0)
-	Segment(page, R1, -24, L["Growth"], "growth", { { "DOWN", L["Down"] }, { "RIGHT", L["Right"] } }, "layout")
-	Segment(page, R1, -72, L["Sort by"], "groupBy", { { "GROUP", L["Group"] }, { "ROLE", L["Role"], L["Tanks first, then healers, then damage."] }, { "CUSTOM", L["My order"], L["Main tanks first, then your order: /hc order Name1 Name2"] } }, "layout")
-	CheckBox(page, R1, -122, L["Show myself"], "showPlayer", "layout")
-	CheckBox(page, R1, -146, L["Show when solo"], "showSolo", "layout")
-	local rg = Slider(page, R1, -172, L["Raid groups"], "raidGroups", 1, 8, 1, "layout", function(v) return "1 - " .. v end)
-	rg:EnableMouse(true)
-	Tooltip(rg, L["How many raid groups are shown, e.g. 4 for 20 players."])
-
-	Section(page, L["Style"], L1, -222)
-	Segment(page, L1, -246, L["Bar colour"], "colorMode", {
+	Segment(page, L1, y, L["Bar colour"], pre .. "colorMode", {
 		{ "CLASS", L["Class"] }, { "DARK", L["Dark"] }, { "GREEN", L["Green"] }, { "GRADIENT", L["Health"], L["Red to green by health."] },
 	}, "visual")
-	Segment(page, L1, -294, L["Texture"], "texture", { { "FLAT", L["Flat"] }, { "SMOOTH", L["Smooth"] }, { "BLIZZARD", "Blizzard" } }, "visual")
-	local bgs = Slider(page, R1, -246, L["Background"], "bgAlpha", 0, 1, 0.05, "visual", PctFmt)
+	Segment(page, L1, y - 48, L["Name position"], pre .. "namePos", { { "AUTO", L["Auto"] }, { "TOP", L["Top"] }, { "CENTER", L["Center"] }, { "BOTTOM", L["Bottom"] }, { "LEFT", L["Left"] } }, "layout", 260)
+	Slider(page, R1, y, L["Scale"], pre .. "scale", 0.5, 2, 0.05, "layout", PctFmt)
+	Slider(page, R1, y - 46, L["Font size"], pre .. "fontSize", 8, 16, 1, "visual")
+
+	Section(page, L["Fine-tuning"], L1, y - 106)
+	Segment(page, L1, y - 130, L["Texture"], pre .. "texture", { { "FLAT", L["Flat"] }, { "SMOOTH", L["Smooth"] }, { "BLIZZARD", "Blizzard" } }, "visual")
+	Slider(page, R1, y - 130, L["Spacing"], pre .. "spacing", 0, 12, 1, "layout")
+	local bgs = Slider(page, R1, y - 176, L["Background"], pre .. "bgAlpha", 0, 1, 0.05, "visual", PctFmt)
 	bgs:EnableMouse(true)
 	Tooltip(bgs, L["How strongly the empty part of the bar (missing health) is shown."])
-	Slider(page, R1, -292, L["Font size"], "fontSize", 8, 16, 1, "visual")
-
-	Section(page, L["Raid size"], L1, -350)
-	CheckBox(page, L1, -374, L["Fit raid into a fixed total size"], "autoSize", "layout", L["The bars resize automatically: 2 groups fill the same width as 8. Width and height above are then only used in a party."])
-	Slider(page, R1, -350, L["Total width"], "raidWidth", 200, 1600, 10, "layout")
-	Slider(page, R1, -396, L["Total height"], "raidHeight", 100, 800, 10, "layout")
-	Segment(page, 0, -400, L["Name position"], "namePos", { { "AUTO", L["Auto"] }, { "TOP", L["Top"] }, { "CENTER", L["Center"] }, { "BOTTOM", L["Bottom"] }, { "LEFT", L["Left"] } }, "layout", 300)
 end
+
+local function BuildParty(page)
+	local L1, R1 = 0, 300
+	Section(page, L["Party (up to 5 players)"], L1, 0)
+	Slider(page, L1, -24, L["Width"], "width", 50, 200, 1, "layout")
+	Slider(page, L1, -70, L["Height"], "height", 20, 90, 1, "layout")
+	Note(page, L1, -118, L["Used for up to 5 players. The preview shows a party."], 260)
+	Section(page, L["Arrangement"], R1, 0)
+	Segment(page, R1, -24, L["Growth"], "growth", { { "DOWN", L["Down"] }, { "RIGHT", L["Right"] } }, "layout")
+	Segment(page, R1, -74, L["Sort by"], "groupBy", SortOptions(), "layout")
+	CheckBox(page, R1, -124, L["Show myself"], "showPlayer", "layout")
+	CheckBox(page, R1, -148, L["Show when solo"], "showSolo", "layout")
+	Section(page, L["Style"], L1, -190)
+	StyleContent(page, -214, "")
+end
+
+local function BuildRaid(page)
+	local L1, R1 = 0, 300
+	Section(page, L["Raid (2+ groups)"], L1, 0)
+	CheckBox(page, L1, -24, L["Fixed raid size"], "autoSize", "layout", L["The bars resize automatically: 2 groups fill the same width as 8. Width and height of the party page are then only used in a party."])
+	Slider(page, L1, -54, L["Total width"], "raidWidth", 200, 1600, 10, "layout")
+	Slider(page, L1, -100, L["Total height"], "raidHeight", 100, 800, 10, "layout")
+	local rg = Slider(page, L1, -146, L["Raid groups"], "raidGroups", 1, 8, 1, "layout", function(v) return "1 - " .. v end)
+	rg:EnableMouse(true)
+	Tooltip(rg, L["How many raid groups are shown, e.g. 4 for 20 players."])
+	Section(page, L["Arrangement"], R1, 0)
+	Segment(page, R1, -24, L["Growth"], "raid_growth", { { "DOWN", L["Down"] }, { "RIGHT", L["Right"] } }, "layout")
+	Segment(page, R1, -74, L["Sort by"], "raid_groupBy", SortOptions(), "layout")
+	Note(page, R1, -128, L["Used from 2 groups on. The preview shows a raid."], 260)
+	Section(page, L["Style"], L1, -196)
+	CheckBox(page, L1, -220, L["Style like party"], "raidStyleLikeParty", "layout")
+	local hint = Note(page, L1, -248, L["Raid uses the style of the Party page."])
+	local own = CreateFrame("Frame", nil, page)
+	own:SetAllPoints()
+	StyleContent(own, -250, "raid_")
+	OnRefresh(function()
+		local like = ns.dbRaw.raidStyleLikeParty and true or false
+		own:SetShown(not like)
+		hint:SetShown(like)
+	end)
+end
+
+-- icon groups: own page with a live preview
+local function BuildIcons(page)
+	local L1, R1 = 0, 300
+	local groups = {
+		{ "hot", L["HoTs and shields"], L["My HoTs and shields"], 6 },
+		{ "buff", L["Own buffs"], L["Own buffs"], 6 },
+		{ "debuff", L["Debuffs"], L["Debuffs"], 5 },
+	}
+	local opts, frames = {}, {}
+	for i, g in ipairs(groups) do opts[i] = { g[1], g[2] } end
+	local sel = Segment(page, L1, 0, L["Icon group"], "iconGroup", opts, "menu", 420)
+	for _, g in ipairs(groups) do
+		local id = g[1]
+		local fr = CreateFrame("Frame", nil, page)
+		fr:SetPoint("TOPLEFT", 0, -56)
+		fr:SetSize(556, 300)
+		frames[id] = fr
+		local show, max, size = id == "hot" and "showHots" or id == "buff" and "showBuffs" or "showDebuffs",
+			id == "hot" and "maxHots" or id == "buff" and "maxBuffs" or "maxDebuffs",
+			id == "hot" and "hotSize" or id == "buff" and "buffSize" or "debuffSize"
+		CheckBox(fr, L1, 0, g[3], show, "visual")
+		Slider(fr, L1, -30, L["Count"], max, 1, g[4], 1, "visual")
+		Slider(fr, L1, -76, L["Icon size"], size, 8, 30, 1, "visual")
+		if id == "debuff" then
+			CheckBox(fr, L1, -126, L["Only debuffs I can dispel"], "onlyDispellable", "visual")
+			CheckBox(fr, L1, -150, L["Colour frame when I can dispel"], "dispelGlow", "visual")
+		elseif id == "buff" then
+			Note(fr, L1, -126, L["Includes your HoTs and raid buffs such as Power Word: Fortitude."])
+		end
+		Segment(fr, R1, 0, L["Vertical position"], id .. "V", { { "TOP", L["Top"] }, { "BOTTOM", L["Bottom"] } }, "visual")
+		Segment(fr, R1, -50, L["Horizontal position"], id .. "H", { { "LEFT", L["Left"] }, { "RIGHT", L["Right"] } }, "visual")
+		Segment(fr, R1, -100, L["Grows towards"], id .. "Dir", { { "LEFT", L["Left"] }, { "RIGHT", L["Right"] }, { "UP", L["Up"] }, { "DOWN", L["Down"] } }, "visual")
+		Slider(fr, R1, -150, L["Offset X"], id .. "X", -40, 40, 1, "visual")
+		Slider(fr, R1, -196, L["Offset Y"], id .. "Y", -40, 40, 1, "visual")
+	end
+	OnRefresh(function()
+		for id, fr in pairs(frames) do fr:SetShown(ns.dbRaw.iconGroup == id) end
+	end)
+end
+
 
 ------------------------------------------------------------------------
 -- Page: Indicators
@@ -653,22 +636,19 @@ local function BuildIndicators(page)
 	Segment(page, L1, -150, L["Mana bar"], "powerBar", { { "NONE", L["Off"] }, { "HEALER", L["Healers"] }, { "ALL", L["All"] } }, "visual")
 
 	Section(page, L["Buffs & debuffs"], R1, 0)
-	CheckBox(page, R1, -24, L["My HoTs and shields"], "showHots", "visual", L["Shown top right."])
-	Slider(page, R1, -48, L["Count"], "maxHots", 1, 6, 1, "visual")
-	CheckBox(page, R1, -94, L["Debuffs"], "showDebuffs", "visual", L["Shown bottom left."])
-	Slider(page, R1, -118, L["Count"], "maxDebuffs", 1, 5, 1, "visual")
-	CheckBox(page, R1, -164, L["Only debuffs I can dispel"], "onlyDispellable", "visual")
-	CheckBox(page, R1, -188, L["Colour frame when I can dispel"], "dispelGlow", "visual")
-	CheckBox(page, R1, -212, L["Boss mechanics (private auras)"], "privateAuras", "visual", L["Raid and dungeon mechanics that only Blizzard can show, in the frame centre."])
+	CheckBox(page, R1, -24, L["My HoTs and shields"], "showHots", "visual")
+	CheckBox(page, R1, -48, L["Debuffs"], "showDebuffs", "visual")
+	CheckBox(page, R1, -72, L["Colour frame when I can dispel"], "dispelGlow", "visual")
+	CheckBox(page, R1, -96, L["Boss mechanics (private auras)"], "privateAuras", "visual", L["Raid and dungeon mechanics that only Blizzard can show, in the frame centre."])
+
+	Note(page, R1, -190, L["Position, size and count of the icons: see the Icons page."], 260)
 
 	Section(page, L["Other"], L1, -204)
 	CheckBox(page, L1, -228, L["Role icon"], "showRole", "visual")
 	CheckBox(page, L1, -252, L["Highlight my target"], "targetBorder", "visual")
 	CheckBox(page, L1, -276, L["Tooltip"], "tooltip", "visual")
 	CheckBox(page, L1, -300, L["Tooltip in combat"], "tooltipCombat", "visual")
-	Slider(page, R1, -250, L["Out of range opacity"], "rangeAlpha", 0.1, 1, 0.05, "visual", PctFmt)
-	Slider(page, R1, -296, L["HoT icon size"], "hotSize", 8, 26, 1, "visual")
-	Slider(page, R1, -342, L["Debuff icon size"], "debuffSize", 8, 30, 1, "visual")
+	Slider(page, R1, -130, L["Out of range opacity"], "rangeAlpha", 0.1, 1, 0.05, "visual", PctFmt)
 end
 
 ------------------------------------------------------------------------
@@ -847,14 +827,13 @@ end
 ------------------------------------------------------------------------
 function ns.ShowPage(i)
 	ns.currentPage = i
-	for idx, p in ipairs(pages) do
-		p:SetShown(idx == i)
-		if p.simple then
-			p.simple:SetShown(not ns.db.advancedMenu)
-			p.adv:SetShown(ns.db.advancedMenu and true or false)
-		end
-	end
+	for idx, p in ipairs(pages) do p:SetShown(idx == i) end
 	for idx, t in ipairs(tabs) do t:SetActive(idx == i) end
+	-- the preview follows the page: party size on most pages, raid size on the raid page
+	if ns.testMode and not InCombatLockdown() then
+		local want = i == ns.RAID_PAGE and ns.db.raidGroups * 5 or 5
+		if ns.testMode ~= want then ns.SetTestMode(want) end
+	end
 	if picker then picker:Hide() end
 	ns.RefreshOptions()
 end
@@ -896,8 +875,17 @@ local function CreateWindow()
 	local sub = Text(side, L["Heal frames"], 10, 0.55, 0.58, 0.6)
 	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
 
-	local names = { L["Quick start"], L["Click-casting"], L["Look"], L["Indicators"], L["Profiles"], L["General"] }
-	local builders = { BuildQuickStart, BuildClickCast, { BuildLookSimple, BuildLook }, { BuildIndicatorsSimple, BuildIndicators }, BuildProfiles, BuildGeneral }
+	local names = { L["Click-casting"], L["Party"], L["Raid"], L["Icons"], L["Indicators"], L["Profiles"], L["General"] }
+	local builders = {
+		BuildClickCast,
+		BuildParty,
+		BuildRaid,
+		BuildIcons,
+		BuildIndicators,
+		BuildProfiles,
+		BuildGeneral,
+	}
+	ns.RAID_PAGE = 3
 	for i, name in ipairs(names) do
 		local t = CreateFrame("Button", nil, side)
 		t:SetSize(170, 34)
@@ -926,21 +914,9 @@ local function CreateWindow()
 		p:SetPoint("TOPLEFT", side, "TOPRIGHT", 28, -24)
 		p:SetPoint("BOTTOMRIGHT", -24, 20)
 		p:Hide()
-		if type(builders[i]) == "table" then
-			p.simple = CreateFrame("Frame", nil, p)
-			p.simple:SetAllPoints()
-			p.adv = CreateFrame("Frame", nil, p)
-			p.adv:SetAllPoints()
-			builders[i][1](p.simple)
-			builders[i][2](p.adv)
-		else
-			builders[i](p)
-		end
+		builders[i](p)
 		pages[i] = p
 	end
-
-	local adv = CheckBox(side, 14, -486, L["Advanced options"], "advancedMenu", "menu")
-	adv:SetWidth(150)
 
 	local close = Button(win, "x", 24, 24, function() win:Hide() end)
 	close:SetPoint("TOPRIGHT", -8, -10)

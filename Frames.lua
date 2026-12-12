@@ -125,6 +125,20 @@ local function MakeBorder(parent, size, layer)
 	return b
 end
 
+-- icon groups: settings keys per group
+local GROUP = {
+	hot    = { show = "showHots",    max = "maxHots",    size = "hotSize",    v = "hotV",    h = "hotH",    dir = "hotDir",    x = "hotX",    y = "hotY" },
+	buff   = { show = "showBuffs",   max = "maxBuffs",   size = "buffSize",   v = "buffV",   h = "buffH",   dir = "buffDir",   x = "buffX",   y = "buffY" },
+	debuff = { show = "showDebuffs", max = "maxDebuffs", size = "debuffSize", v = "debuffV", h = "debuffH", dir = "debuffDir", x = "debuffX", y = "debuffY" },
+}
+
+local function GroupCfg(g, powerH)
+	local k, db = GROUP[g], ns.db
+	local v, h = db[k.v] or "BOTTOM", db[k.h] or "RIGHT"
+	local y = (db[k.y] or 0) + (v == "BOTTOM" and powerH or 0)
+	return v .. h, db[k.dir] or "LEFT", db[k.x] or 0, y, db[k.size], db[k.max], db[k.show], v, h
+end
+
 local function CreateIcon(parent)
 	local f = CreateFrame("Frame", nil, parent)
 	f:EnableMouse(false)
@@ -257,8 +271,9 @@ function ns.BuildVisuals(btn)
 	c.dispelTint:SetAlpha(0.22)
 	c.dispelTint:Hide()
 
-	c.hots, c.debuffs = {}, {}
+	c.hots, c.buffs, c.debuffs = {}, {}, {}
 	for i = 1, 6 do c.hots[i] = CreateIcon(o) end
+	for i = 1, 6 do c.buffs[i] = CreateIcon(o) end
 	for i = 1, 5 do c.debuffs[i] = CreateIcon(o) end
 
 	c.paHolder = CreateFrame("Frame", nil, o)
@@ -269,6 +284,26 @@ function ns.BuildVisuals(btn)
 end
 
 -- Applies size-independent look (safe in combat; no protected calls)
+-- preview icons: same corner, direction and offset as the real aura containers
+local ICONS = { hot = "hots", buff = "buffs", debuff = "debuffs" }
+function ns.PlaceIcons(c)
+	local overlay = c.hots[1]:GetParent()
+	local powerH = c.power:IsShown() and (c.power:GetHeight() + 1) or 0
+	for g, key in pairs(ICONS) do
+		local point, dir, x, y, size, _, _, v, h = GroupCfg(g, powerH)
+		local icons = c[key]
+		for i, icon in ipairs(icons) do
+			icon:SetSize(size, size)
+			icon:ClearAllPoints()
+			if i == 1 then icon:SetPoint(point, overlay, point, x, y)
+			elseif dir == "LEFT" then icon:SetPoint(v .. "RIGHT", icons[i - 1], v .. "LEFT", -1, 0)
+			elseif dir == "RIGHT" then icon:SetPoint(v .. "LEFT", icons[i - 1], v .. "RIGHT", 1, 0)
+			elseif dir == "UP" then icon:SetPoint("BOTTOM" .. h, icons[i - 1], "TOP" .. h, 0, 1)
+			else icon:SetPoint("TOP" .. h, icons[i - 1], "BOTTOM" .. h, 0, -1) end
+		end
+	end
+end
+
 function ns.ApplyVisualLayout(btn)
 	local db, c = ns.db, btn.content
 	if not c then return end
@@ -303,20 +338,7 @@ function ns.ApplyVisualLayout(btn)
 	c.name:SetJustifyH(pos == "LEFT" and "LEFT" or "CENTER")
 	c.name:SetWidth(math.max(10, ns.unitW - 18))
 
-	-- icons
-	local hs, ds = db.hotSize, db.debuffSize
-	for i, icon in ipairs(c.hots) do
-		icon:SetSize(hs, hs)
-		icon:ClearAllPoints()
-		if i == 1 then icon:SetPoint("BOTTOMRIGHT", -2, 2 + (c.power:IsShown() and c.power:GetHeight() or 0))
-		else icon:SetPoint("RIGHT", c.hots[i - 1], "LEFT", -1, 0) end
-	end
-	for i, icon in ipairs(c.debuffs) do
-		icon:SetSize(ds, ds)
-		icon:ClearAllPoints()
-		if i == 1 then icon:SetPoint("TOPRIGHT", -2, -2)
-		else icon:SetPoint("RIGHT", c.debuffs[i - 1], "LEFT", -1, 0) end
-	end
+	ns.PlaceIcons(c)
 end
 
 local function LayoutBars(btn, showPower)
@@ -327,10 +349,7 @@ local function LayoutBars(btn, showPower)
 	c.hp:ClearAllPoints()
 	c.hp:SetPoint("TOPLEFT", 1, -1)
 	c.hp:SetPoint("BOTTOMRIGHT", -1, 1 + (showPower and (ph + 1) or 0))
-	if c.debuffs[1] then
-		c.debuffs[1]:ClearAllPoints()
-		c.debuffs[1]:SetPoint("BOTTOMLEFT", 2, 2 + (showPower and ph + 1 or 0))
-	end
+	ns.PlaceIcons(c)
 end
 
 ------------------------------------------------------------------------
@@ -587,27 +606,35 @@ local function SetAuraBox(btn, key, sig, build)
 	end
 end
 
-local function IconBox(btn, key, filter, max, size, point, growX, growY)
-	local c = btn.content
+local function Cap(s) return s:sub(1, 1):upper() .. s:sub(2):lower() end
+
+local function IconBox(btn, g)
+	local c, db = btn.content, ns.db
+	local key = ICONS[g]
+	local overlay = c.hots[1]:GetParent()
+	local powerH = btn.powerShown and (c.power:GetHeight() + 1) or 0
+	local point, dir, x, y, size, max, show, v, h = GroupCfg(g, powerH)
 	local holder = c[key .. "Holder"]
 	if not holder then
-		holder = CreateFrame("Frame", nil, c.rez:GetParent())
+		holder = CreateFrame("Frame", nil, overlay)
 		holder:SetSize(1, 1)
 		c[key .. "Holder"] = holder
 	end
 	holder:ClearAllPoints()
-	if point == "BOTTOMRIGHT" then
-		holder:SetPoint(point, c.hots[1]:GetParent(), point, -2, 2 + (btn.powerShown and c.power:GetHeight() or 0))
-	else
-		holder:SetPoint(point, c.hots[1]:GetParent(), point, -2, -2)
-	end
-	local sig = max > 0 and table.concat({ filter, max, size }, ":") or nil
+	holder:SetPoint(point, overlay, point, x, y)
+	local filter = g == "hot" and HOT_FILTER or g == "buff" and "HELPFUL|PLAYER"
+		or (db.onlyDispellable and DISPEL_FILTER or "HARMFUL")
+	local sig = (show and max > 0) and table.concat({ filter, max, size, point, dir }, ":") or nil
 	SetAuraBox(btn, key, sig, function()
+		local horizontal = dir == "LEFT" or dir == "RIGHT"
+		local hDir = horizontal and Cap(dir) or (h == "LEFT" and "Right" or "Left")
+		local vDir = horizontal and (v == "TOP" and "Down" or "Up") or Cap(dir)
 		local box = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
 		box:SetPoint(point, holder, point)
 		box:SetSize(size, size)
+		box:SetFlowLayoutAxis(horizontal and AnchorUtil.FlowLayoutAxis.Horizontal or AnchorUtil.FlowLayoutAxis.Vertical)
 		box:SetFlowLayoutAnchorPoint(point)
-		box:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection[growX], AnchorUtil.FlowDirection[growY])
+		box:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection[hDir], AnchorUtil.FlowDirection[vDir])
 		box:AddAuraGroup(key, filter, { maxFrameCount = max, initializeFrame = IconInit(size), layout = { elementSpacing = 1 } })
 		return box
 	end)
@@ -619,9 +646,10 @@ local function UpdateAuras(btn)
 	for _, icon in ipairs(c.debuffs) do icon:Hide() end
 	c.dispel:SetShown(false)
 	c.dispelTint:Hide()
-	IconBox(btn, "hots", HOT_FILTER, db.showHots and db.maxHots or 0, db.hotSize, "BOTTOMRIGHT", "Left", "Up")
-	IconBox(btn, "debuffs", db.onlyDispellable and DISPEL_FILTER or "HARMFUL", db.showDebuffs and db.maxDebuffs or 0,
-		db.debuffSize, "TOPRIGHT", "Left", "Down")
+	for _, icon in ipairs(c.buffs) do icon:Hide() end
+	IconBox(btn, "hot")
+	IconBox(btn, "buff")
+	IconBox(btn, "debuff")
 	local overlay = c.hots[1]:GetParent()
 	SetAuraBox(btn, "dispel", db.dispelGlow and "on" or nil, function()
 		local box = CreateFrame("AuraContainer", nil, overlay, "CustomAuraContainerTemplate")
@@ -873,8 +901,11 @@ end
 
 function ns.ComputeUnitSize()
 	local db = ns.db
+	-- raid settings apply from 2 groups on (same rule as the raid size)
+	ns.useRaidStyle = IsRaidLayout()
+	local cols = ns.useRaidStyle and RaidColumnCount() or 1
+	if cols <= 1 then ns.useRaidStyle = false end
 	local w, h = db.width, db.height
-	local cols = IsRaidLayout() and RaidColumnCount() or 1
 	-- a raid with only one group (e.g. a party converted to raid) keeps the
 	-- normal party size instead of stretching one column over the whole width
 	if db.autoSize and cols > 1 then
@@ -1074,16 +1105,25 @@ local function FrameBounds()
 	return w * db.scale, h * db.scale
 end
 
+-- The position is stored in screen (UIParent) units, so party and raid can
+-- use different scales and the frames still start at the same spot.
 local function ApplyPosition()
-	local p = ns.db.point
+	local db = ns.db
+	if not db.pointAbs then
+		-- older versions stored it in frame units of the party scale
+		local p, s = db.point, ns.dbRaw.scale or 1
+		db.point = { p[1], p[2], p[3] * s, p[4] * s }
+		db.pointAbs = true
+	end
+	local p, s = db.point, db.scale
 	anchor:ClearAllPoints()
-	anchor:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+	anchor:SetPoint(p[1], UIParent, p[2], p[3] / s, p[4] / s)
 end
 
 -- new top-left corner of the frames in UIParent coordinates
 local function MoveTo(left, top)
-	local s = ns.db.scale
-	ns.db.point = { "TOPLEFT", "BOTTOMLEFT", left / s, top / s }
+	ns.db.point = { "TOPLEFT", "BOTTOMLEFT", left, top }
+	ns.db.pointAbs = true
 	ns.RunOutOfCombat("position", function()
 		ApplyPosition()
 		ns.UpdateMover()
@@ -1225,9 +1265,9 @@ function ns.UpdateLayout()
 	if not headers[0] then return end
 	ns.RunOutOfCombat("layout", function()
 		local db = ns.db
+		ns.ComputeUnitSize()
 		anchor:SetScale(db.scale)
 		ApplyPosition()
-		ns.ComputeUnitSize()
 		for i = 0, 8 do
 			ResetHeader(headers[i])
 			SetHeaderAttributes(i)
@@ -1370,6 +1410,7 @@ local FAKE = {
 	{ "Zandor", "SHAMAN", "DAMAGER", 0.58 }, { "Ilvie", "ROGUE", "DAMAGER", 0.99 },
 }
 local FAKE_HOTS = { "Interface\\Icons\\Spell_Holy_Renew", "Interface\\Icons\\Spell_Nature_Rejuvenation", "Interface\\Icons\\Spell_Holy_PowerWordShield" }
+local FAKE_BUFFS = { "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry", "Interface\\Icons\\Spell_Nature_Regeneration" }
 local FAKE_DEBUFF = "Interface\\Icons\\Ability_Warrior_Trauma"
 local FAKE_DISPEL = {
 	Magic  = "Interface\\Icons\\Spell_Shadow_ShadowWordPain",
@@ -1416,25 +1457,28 @@ local function RenderFake(f, d)
 
 	if db.showRole and ROLE_ATLAS[d[3]] then c.role:SetAtlas(ROLE_ATLAS[d[3]]); c.role:Show() else c.role:Hide() end
 
-	local nh = db.showHots and math.min(d.hots or 0, db.maxHots) or 0
-	for i, icon in ipairs(c.hots) do
-		if i <= nh then icon.tex:SetTexture(FAKE_HOTS[i]); icon.cd:SetCooldown(GetTime() - 3 * i, 15); icon.count:SetText(""); icon:Show() else icon:Hide() end
-	end
-	-- preview: dispellable debuffs and ones you cannot remove
-	local list = {}
-	if db.showDebuffs then
-		if d.dispel then list[#list + 1] = { FAKE_DISPEL[d.dispel], DISPEL_COLORS[d.dispel] } end
-		if d.debuff and not db.onlyDispellable then list[#list + 1] = { FAKE_DEBUFF } end
-	end
-	for i, icon in ipairs(c.debuffs) do
-		local e = (i <= db.maxDebuffs) and list[i]
-		if e then
-			icon.tex:SetTexture(e[1]); icon.cd:SetCooldown(GetTime() - 2 * i, 12); icon.count:SetText("")
-			icon:Show()
-		else
-			icon:Hide()
+	-- the preview always fills every slot so size, count and position are visible
+	local function Fill(icons, textures, n)
+		for i, icon in ipairs(icons) do
+			if i <= n then
+				icon.tex:SetTexture(textures[(i - 1) % #textures + 1])
+				icon.cd:SetCooldown(GetTime() - 2 * i, 15)
+				icon.count:SetText("")
+				icon:Show()
+			else
+				icon:Hide()
+			end
 		end
 	end
+	Fill(c.hots, FAKE_HOTS, db.showHots and db.maxHots or 0)
+	Fill(c.buffs, FAKE_BUFFS, db.showBuffs and db.maxBuffs or 0)
+	local debuffs = { FAKE_DEBUFF }
+	local nd = db.showDebuffs and db.maxDebuffs or 0
+	if d.dispel then debuffs = { FAKE_DISPEL[d.dispel], FAKE_DEBUFF } end
+	if db.onlyDispellable then
+		debuffs, nd = { FAKE_DISPEL[d.dispel or "Magic"] }, math.min(nd, d.dispel and 1 or 0)
+	end
+	Fill(c.debuffs, debuffs, nd)
 	if d.dispel and db.dispelGlow then
 		local dc = DISPEL_COLORS[d.dispel]
 		c.dispel:SetColor(dc[1], dc[2], dc[3]); c.dispel:SetShown(true)

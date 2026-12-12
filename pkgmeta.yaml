@@ -1,0 +1,15 @@
+package-as: HealCompass
+
+manual-changelog:
+  filename: RELEASE_NOTES.md
+  markup-type: markdown
+
+ignore:
+  - tools
+  - .github
+  - README.md
+  - UNRELEASED.md
+  - VERSION
+  - CHANGELOG.md
+  - pkgmeta.yaml
+  - .gitignore

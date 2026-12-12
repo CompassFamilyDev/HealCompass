@@ -35,7 +35,7 @@ ns.defaults = {
 	raidWidth    = 600,
 	raidHeight   = 240,
 	showAnchor   = true,
-	advancedMenu = false,
+	raidStyleLikeParty = true, -- raid uses the party style (bar colour, name, scale ...)
 
 	texture      = "SMOOTH",  -- FLAT | SMOOTH | BLIZZARD
 	colorMode    = "CLASS",   -- CLASS | DARK | GREEN
@@ -61,6 +61,14 @@ ns.defaults = {
 	showDebuffs    = true,
 	maxDebuffs     = 3,
 	debuffSize     = 16,
+	showBuffs      = false,
+	maxBuffs       = 3,
+	buffSize       = 14,
+	-- icon groups: V = TOP|BOTTOM, H = LEFT|RIGHT (corner), Dir = growth, X/Y = offset
+	hotV = "BOTTOM",    hotH = "RIGHT",   hotDir = "LEFT",   hotX = -2,  hotY = 2,
+	buffV = "BOTTOM",   buffH = "LEFT",   buffDir = "RIGHT", buffX = 2,  buffY = 2,
+	debuffV = "TOP",    debuffH = "RIGHT", debuffDir = "LEFT", debuffX = -2, debuffY = -2,
+	iconGroup      = "hot",
 	onlyDispellable= false,
 	dispelGlow     = true,
 	privateAuras   = true,
@@ -224,7 +232,8 @@ SlashCmdList.HEALCOMPASS = function(msg)
 			ns.Print("/hc order Name1 Name2 ... | /hc order clear  (" .. (ns.db.order or "") .. ")")
 		else
 			ns.db.order = arg:lower() == "clear" and "" or arg
-			ns.db.groupBy = "CUSTOM"
+			ns.dbRaw.groupBy = "CUSTOM"
+			ns.dbRaw.raid_groupBy = "CUSTOM"
 			ns.RunOutOfCombat("order", ns.UpdateLayout)
 			ns.Print(L["Order saved."])
 		end

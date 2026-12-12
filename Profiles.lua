@@ -8,7 +8,7 @@ ns.DEFAULT_PROFILE = "Default"
 ns.CONTEXTS = { "DUNGEON", "RAID", "OTHER" }
 
 -- settings that belong to the account, not to a profile
-local GLOBAL_KEYS = { minimapButton = true, minimapAngle = true, firstRun = true, hideBlizzard = true, advancedMenu = true }
+local GLOBAL_KEYS = { minimapButton = true, minimapAngle = true, firstRun = true, hideBlizzard = true }
 
 local DB, CDB
 
@@ -20,9 +20,19 @@ local function DeepCopy(t)
 	return c
 end
 
+-- settings that exist twice: once for party, once for raid ("raid_" + key).
+-- "arrange" keys are always separate, "style" keys only when the raid page's
+-- "Style like party" switch is off.
+ns.RAID_KEYS = { growth = "arrange", groupBy = "arrange", spacing = "style", scale = "style", colorMode = "style",
+	texture = "style", namePos = "style", bgAlpha = "style", fontSize = "style" }
+
 local function Prepare(p)
 	ns.CopyDefaults(ns.defaults, p)
 	for k in pairs(GLOBAL_KEYS) do p[k] = nil end
+	-- first start with separate raid settings: raid starts like the party
+	for k in pairs(ns.RAID_KEYS) do
+		if p["raid_" .. k] == nil then p["raid_" .. k] = p[k] end
+	end
 	return p
 end
 
@@ -52,11 +62,28 @@ function ns.InitProfiles()
 	if not (CDB.profile and DB.profiles[CDB.profile]) then CDB.profile = ns.DEFAULT_PROFILE end
 	CDB.auto = CDB.auto or {}
 
-	-- ns.db always points at the active profile (plus account-wide keys)
-	ns.db = setmetatable({}, {
+	-- ns.dbRaw: the active profile exactly as stored (used by the settings window)
+	ns.dbRaw = setmetatable({}, {
 		__index = function(_, k)
 			if GLOBAL_KEYS[k] then return DB.global[k] end
 			return DB.profiles[CDB.profile][k]
+		end,
+		__newindex = function(_, k, v)
+			if GLOBAL_KEYS[k] then DB.global[k] = v else DB.profiles[CDB.profile][k] = v end
+		end,
+	})
+	-- ns.db: what the frames use. While the raid layout is active, the split
+	-- keys (ns.RAID_KEYS) return their raid value.
+	ns.db = setmetatable({}, {
+		__index = function(_, k)
+			if GLOBAL_KEYS[k] then return DB.global[k] end
+			local prof = DB.profiles[CDB.profile]
+			local kind = ns.useRaidStyle and ns.RAID_KEYS[k]
+			if kind and (kind == "arrange" or not prof.raidStyleLikeParty) then
+				local v = prof["raid_" .. k]
+				if v ~= nil then return v end
+			end
+			return prof[k]
 		end,
 		__newindex = function(_, k, v)
 			if GLOBAL_KEYS[k] then DB.global[k] = v else DB.profiles[CDB.profile][k] = v end

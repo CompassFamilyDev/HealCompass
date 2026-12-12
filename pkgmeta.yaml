@@ -13,3 +13,4 @@ ignore:
   - CHANGELOG.md
   - pkgmeta.yaml
   - .gitignore
+  - RELEASE_NOTES.md

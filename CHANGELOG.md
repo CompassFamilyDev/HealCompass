@@ -1,5 +1,9 @@
 # HealCompass
 
+## 1.6.7 (2026-12-13)
+
+- Small improvements and fixes / Kleine Verbesserungen und Fehlerbehebungen
+
 ## 1.6.6
 English
 - New: Icons page: HoTs and shields, own buffs and debuffs each have their own on/off, count, size, corner, growth direction and offset

@@ -1,5 +1,9 @@
 # HealCompass
 
+## 1.7.0 (2026-12-15)
+
+- Add cooldown bar, defensive cooldowns and unit menu (1.7.0)
+
 ## 1.6.7 (2026-12-13)
 
 - Small improvements and fixes / Kleine Verbesserungen und Fehlerbehebungen

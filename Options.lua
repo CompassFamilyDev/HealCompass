@@ -27,6 +27,9 @@ local function Changed(kind)
 	if kind == "layout" then
 		ns.UpdateLayout()
 		if InCombatLockdown() then ns.Print(L["Change will apply after combat."]) end
+	elseif kind == "cd" then
+		ns.UpdateCooldownBar()
+		return
 	elseif kind == "menu" then
 		ns.ShowPage(ns.currentPage or 1)
 		return
@@ -589,6 +592,7 @@ local function BuildIcons(page)
 		{ "hot", L["HoTs and shields"], L["My HoTs and shields"], 6 },
 		{ "buff", L["Own buffs"], L["Own buffs"], 6 },
 		{ "debuff", L["Debuffs"], L["Debuffs"], 5 },
+		{ "def", L["Defensives"], L["Defensive cooldowns"], 4 },
 	}
 	local opts, frames = {}, {}
 	for i, g in ipairs(groups) do opts[i] = { g[1], g[2] } end
@@ -599,15 +603,17 @@ local function BuildIcons(page)
 		fr:SetPoint("TOPLEFT", 0, -56)
 		fr:SetSize(556, 300)
 		frames[id] = fr
-		local show, max, size = id == "hot" and "showHots" or id == "buff" and "showBuffs" or "showDebuffs",
-			id == "hot" and "maxHots" or id == "buff" and "maxBuffs" or "maxDebuffs",
-			id == "hot" and "hotSize" or id == "buff" and "buffSize" or "debuffSize"
+		local show, max, size = id == "hot" and "showHots" or id == "buff" and "showBuffs" or id == "def" and "showDefs" or "showDebuffs",
+			id == "hot" and "maxHots" or id == "buff" and "maxBuffs" or id == "def" and "maxDefs" or "maxDebuffs",
+			id == "hot" and "hotSize" or id == "buff" and "buffSize" or id == "def" and "defSize" or "debuffSize"
 		CheckBox(fr, L1, 0, g[3], show, "visual")
 		Slider(fr, L1, -30, L["Count"], max, 1, g[4], 1, "visual")
-		Slider(fr, L1, -76, L["Icon size"], size, 8, 30, 1, "visual")
+		Slider(fr, L1, -76, L["Icon size"], size, 8, id == "def" and 40 or 30, 1, "visual")
 		if id == "debuff" then
 			CheckBox(fr, L1, -126, L["Only debuffs I can dispel"], "onlyDispellable", "visual")
 			CheckBox(fr, L1, -150, L["Colour frame when I can dispel"], "dispelGlow", "visual")
+		elseif id == "def" then
+			Note(fr, L1, -126, L["Shows big and external defensive cooldowns (e.g. Shield Wall, Pain Suppression) of every group member, e.g. the tank, with the remaining time."], 260)
 		elseif id == "buff" then
 			Note(fr, L1, -126, L["Includes your HoTs and raid buffs such as Power Word: Fortitude."])
 		end
@@ -654,6 +660,110 @@ end
 ------------------------------------------------------------------------
 -- Page: Profiles
 ------------------------------------------------------------------------
+local CD_ROWS = 9
+
+local function BuildCooldowns(page)
+	local L1, R1 = 0, 300
+	Section(page, L["Cooldown bar"], L1, 0)
+	CheckBox(page, L1, -24, L["Show cooldown bar"], "cdEnabled", "cd", L["Your own heal cooldowns as a row of icons."])
+	CheckBox(page, L1, -48, L["Only in a group"], "cdOnlyGroup", "cd")
+	CheckBox(page, L1, -72, L["Show countdown numbers"], "cdNumbers", "cd")
+	Slider(page, L1, -102, L["Scale"], "cdScale", 0.5, 2, 0.05, "cd", PctFmt)
+	Slider(page, L1, -148, L["Icon size"], "cdSize", 20, 70, 1, "cd")
+	Slider(page, L1, -194, L["Icons per row"], "cdPerRow", 1, 12, 1, "cd")
+	Slider(page, L1, -240, L["Spacing"], "cdSpacing", 0, 12, 1, "cd")
+	Segment(page, L1, -286, L["Grows towards"], "cdDir", { { "RIGHT", L["Right"] }, { "LEFT", L["Left"] }, { "DOWN", L["Down"] }, { "UP", L["Up"] } }, "cd")
+	local resetPos = Button(page, L["Reset position"], 160, 24, function() ns.CD_ResetPosition() end)
+	resetPos:SetPoint("TOPLEFT", L1, -340)
+	Note(page, L1, -372, L["The bar in the preview can be dragged with the mouse."], 260)
+
+	Section(page, L["Spells"], R1, 0)
+	local spec = Text(page, "", 12, 1, 1, 1)
+	spec:SetPoint("TOPLEFT", R1, -24)
+	local rows = {}
+	for i = 1, CD_ROWS do
+		local row = CreateFrame("Frame", nil, page)
+		row:SetSize(260, 22)
+		row:SetPoint("TOPLEFT", R1, -46 - (i - 1) * 24)
+		row.icon = row:CreateTexture(nil, "ARTWORK")
+		row.icon:SetSize(20, 20)
+		row.icon:SetPoint("LEFT")
+		row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		row.name = Text(row, "", 12)
+		row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+		row.name:SetWidth(200)
+		row.del = Button(row, "x", 20, 20, function()
+			if row.id then ns.CD_Remove(row.id) end
+			ns.RefreshOptions()
+		end)
+		row.del:SetPoint("RIGHT")
+		rows[i] = row
+	end
+	local more = Text(page, "", 11, 0.62, 0.65, 0.68)
+	more:SetPoint("TOPLEFT", R1, -46 - CD_ROWS * 24)
+
+	local msg = Text(page, "", 11, 0.62, 0.65, 0.68)
+	msg:SetPoint("TOPLEFT", R1, -300)
+	msg:SetWidth(260)
+	local eb = CreateFrame("EditBox", nil, page, "BackdropTemplate")
+	local function DoAdd(arg)
+		local ok, text = ns.CD_Add(arg)
+		msg:SetText(text or "")
+		if ok then msg:SetTextColor(A[1], A[2], A[3]) else msg:SetTextColor(1, 0.45, 0.4) end
+		eb:SetText("")
+		eb:ClearFocus()
+		ns.RefreshOptions()
+	end
+	eb:SetSize(180, 22)
+	eb:SetPoint("TOPLEFT", R1, -274)
+	eb:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+	eb:SetBackdropColor(0.04, 0.045, 0.05, 1)
+	eb:SetBackdropBorderColor(LINE[1] + 0.1, LINE[2] + 0.1, LINE[3] + 0.1, 1)
+	eb:SetFont(STANDARD_TEXT_FONT, 12, "")
+	eb:SetTextColor(0.9, 0.9, 0.9)
+	eb:SetTextInsets(6, 6, 0, 0)
+	eb:SetAutoFocus(false)
+	eb:SetScript("OnEscapePressed", eb.ClearFocus)
+	eb:SetScript("OnEnterPressed", function(self) DoAdd(self:GetText()) end)
+	local function FromCursor()
+		local id = SpellFromCursor()
+		if id then ClearCursor() DoAdd(id) end
+	end
+	eb:SetScript("OnReceiveDrag", FromCursor)
+	eb:SetScript("OnMouseUp", function() if GetCursorInfo() then FromCursor() end end)
+	Tooltip(eb, L["Drag a spell from your spellbook onto this box, or enter an ID or name."])
+	local add = Button(page, L["Add"], 70, 22, function() DoAdd(eb:GetText()) end, true)
+	add:SetPoint("LEFT", eb, "RIGHT", 10, 0)
+
+	local resetList = Button(page, L["Reset spell list"], 200, 24, function()
+		ns.CD_ResetList()
+		msg:SetText("")
+		ns.RefreshOptions()
+	end)
+	resetList:SetPoint("TOPLEFT", R1, -340)
+
+	OnRefresh(function()
+		spec:SetText(L["Spells for"] .. " |cff" .. ns.ACCENT_HEX .. (ns.GetSpecName() or "") .. "|r")
+		local entries = ns.CD_Entries()
+		for i, row in ipairs(rows) do
+			local e = entries[i]
+			if e then
+				row.id = e.id
+				row.icon:SetTexture((C_Spell.GetSpellTexture(e.id)))
+				row.icon:SetDesaturated(not e.known)
+				local name = (C_Spell.GetSpellName and C_Spell.GetSpellName(e.id)) or tostring(e.id)
+				row.name:SetText(e.known and name or (name .. "  |cff888888(" .. L["not known"] .. ")|r"))
+				row.name:SetTextColor(e.known and 0.9 or 0.5, e.known and 0.9 or 0.5, e.known and 0.9 or 0.5)
+				row:Show()
+			else
+				row.id = nil
+				row:Hide()
+			end
+		end
+		more:SetText(#entries > CD_ROWS and ("+ " .. (#entries - CD_ROWS)) or "")
+	end)
+end
+
 local PROFILE_ROWS = 8
 
 local function BuildProfiles(page)
@@ -811,15 +921,25 @@ local function BuildGeneral(page)
 		ns.ApplyBindings()
 		ns.RefreshOptions()
 	end)
-	reset:SetPoint("TOPLEFT", 0, -108)
+	reset:SetPoint("TOPLEFT", 0, -176)
 
-	Section(page, L["Info"], 0, -158)
-	Note(page, 0, -182, ("HealCompass %s  -  %s streamontobi"):format(ns.version, L["by"]))
-	Note(page, 0, -202, "/hc  -  " .. L["open settings"])
-	Note(page, 0, -220, "/hc test  -  " .. L["toggle preview"])
-	Note(page, 0, -238, "/hc unlock  |  /hc lock  -  " .. L["move frames"])
-	Note(page, 0, -256, "/hc reset  -  " .. L["Reset this profile"] .. "   |   /hc profile <Name>  -  " .. L["Profiles"])
-	Note(page, 0, -288, L["Part of the Compass family: MetaCompass, KickCompass, TankCompass, BagCompass."])
+	Section(page, L["Unit menu"], 0, -108)
+	Segment(page, 0, -128, L["Right click opens the unit menu (leader, invite, ...)"], "menuKey", {
+		{ "AUTO", L["Auto"], L["Right click, or Shift + right click when a spell is bound to the right click."] },
+		{ "NONE", L["Right"], L["Replaces the click binding on this key."] },
+		{ "SHIFT", "Shift+" .. L["Right"], L["Replaces the click binding on this key."] },
+		{ "CTRL", "Ctrl+" .. L["Right"], L["Replaces the click binding on this key."] },
+		{ "ALT", "Alt+" .. L["Right"], L["Replaces the click binding on this key."] },
+		{ "OFF", L["Off"], L["No unit menu on the frames (use the menu binding in Click-casting)."] },
+	}, "bindings", 540)
+
+	Section(page, L["Info"], 0, -216)
+	Note(page, 0, -240, ("HealCompass %s  -  %s streamontobi"):format(ns.version, L["by"]))
+	Note(page, 0, -260, "/hc  -  " .. L["open settings"])
+	Note(page, 0, -278, "/hc test  -  " .. L["toggle preview"])
+	Note(page, 0, -296, "/hc unlock  |  /hc lock  -  " .. L["move frames"])
+	Note(page, 0, -314, "/hc reset  -  " .. L["Reset this profile"] .. "   |   /hc profile <Name>  -  " .. L["Profiles"])
+	Note(page, 0, -346, L["Part of the Compass family: MetaCompass, KickCompass, TankCompass, BagCompass."])
 end
 
 ------------------------------------------------------------------------
@@ -827,6 +947,7 @@ end
 ------------------------------------------------------------------------
 function ns.ShowPage(i)
 	ns.currentPage = i
+	if ns.CooldownPreview then ns.CooldownPreview(i == ns.CD_PAGE) end
 	for idx, p in ipairs(pages) do p:SetShown(idx == i) end
 	for idx, t in ipairs(tabs) do t:SetActive(idx == i) end
 	-- the preview follows the page: party size on most pages, raid size on the raid page
@@ -875,17 +996,19 @@ local function CreateWindow()
 	local sub = Text(side, L["Heal frames"], 10, 0.55, 0.58, 0.6)
 	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
 
-	local names = { L["Click-casting"], L["Party"], L["Raid"], L["Icons"], L["Indicators"], L["Profiles"], L["General"] }
+	local names = { L["Click-casting"], L["Party"], L["Raid"], L["Icons"], L["Indicators"], L["Cooldowns"], L["Profiles"], L["General"] }
 	local builders = {
 		BuildClickCast,
 		BuildParty,
 		BuildRaid,
 		BuildIcons,
 		BuildIndicators,
+		BuildCooldowns,
 		BuildProfiles,
 		BuildGeneral,
 	}
 	ns.RAID_PAGE = 3
+	ns.CD_PAGE = 6
 	for i, name in ipairs(names) do
 		local t = CreateFrame("Button", nil, side)
 		t:SetSize(170, 34)
@@ -939,6 +1062,7 @@ local function CreateWindow()
 		-- closing the settings always ends the preview (and locks the frames,
 		-- otherwise the mover would start the preview again)
 		startedPreview = false
+		if ns.CooldownPreview then ns.CooldownPreview(false) end
 		if not ns.db.locked then ns.SetLocked(true) end
 		if ns.testMode then ns.SetTestMode(nil) end
 	end)

@@ -43,6 +43,14 @@ if AuraUtil and AuraUtil.AuraFilters and AuraUtil.AuraFilters.RaidInCombat then
 	HOT_FILTER = HOT_FILTER .. "|" .. AuraUtil.AuraFilters.RaidInCombat
 end
 
+-- Defensive cooldowns: Blizzard flags big defensives (Shield Wall ...) and external
+-- ones (Pain Suppression ...). Shown with their remaining time.
+local AF = (AuraUtil and AuraUtil.AuraFilters) or {}
+local DEF_FILTERS = {
+	"HELPFUL|" .. (AF.BigDefensive or "BIG_DEFENSIVE"),
+	"HELPFUL|" .. (AF.ExternalDefensive or "EXTERNAL_DEFENSIVE"),
+}
+
 local buttons, unitMap = {}, {}
 local anchor
 local auraDirty = {}
@@ -130,6 +138,7 @@ local GROUP = {
 	hot    = { show = "showHots",    max = "maxHots",    size = "hotSize",    v = "hotV",    h = "hotH",    dir = "hotDir",    x = "hotX",    y = "hotY" },
 	buff   = { show = "showBuffs",   max = "maxBuffs",   size = "buffSize",   v = "buffV",   h = "buffH",   dir = "buffDir",   x = "buffX",   y = "buffY" },
 	debuff = { show = "showDebuffs", max = "maxDebuffs", size = "debuffSize", v = "debuffV", h = "debuffH", dir = "debuffDir", x = "debuffX", y = "debuffY" },
+	def    = { show = "showDefs",    max = "maxDefs",    size = "defSize",    v = "defV",    h = "defH",    dir = "defDir",    x = "defX",    y = "defY" },
 }
 
 local function GroupCfg(g, powerH)
@@ -271,10 +280,11 @@ function ns.BuildVisuals(btn)
 	c.dispelTint:SetAlpha(0.22)
 	c.dispelTint:Hide()
 
-	c.hots, c.buffs, c.debuffs = {}, {}, {}
+	c.hots, c.buffs, c.debuffs, c.defs = {}, {}, {}, {}
 	for i = 1, 6 do c.hots[i] = CreateIcon(o) end
 	for i = 1, 6 do c.buffs[i] = CreateIcon(o) end
 	for i = 1, 5 do c.debuffs[i] = CreateIcon(o) end
+	for i = 1, 4 do c.defs[i] = CreateIcon(o) end
 
 	c.paHolder = CreateFrame("Frame", nil, o)
 	c.paHolder:SetPoint("CENTER", 0, 0)
@@ -285,7 +295,7 @@ end
 
 -- Applies size-independent look (safe in combat; no protected calls)
 -- preview icons: same corner, direction and offset as the real aura containers
-local ICONS = { hot = "hots", buff = "buffs", debuff = "debuffs" }
+local ICONS = { hot = "hots", buff = "buffs", debuff = "debuffs", def = "defs" }
 function ns.PlaceIcons(c)
 	local overlay = c.hots[1]:GetParent()
 	local powerH = c.power:IsShown() and (c.power:GetHeight() + 1) or 0
@@ -623,6 +633,7 @@ local function IconBox(btn, g)
 	holder:ClearAllPoints()
 	holder:SetPoint(point, overlay, point, x, y)
 	local filter = g == "hot" and HOT_FILTER or g == "buff" and "HELPFUL|PLAYER"
+		or g == "def" and DEF_FILTERS[1]
 		or (db.onlyDispellable and DISPEL_FILTER or "HARMFUL")
 	local sig = (show and max > 0) and table.concat({ filter, max, size, point, dir }, ":") or nil
 	SetAuraBox(btn, key, sig, function()
@@ -635,7 +646,9 @@ local function IconBox(btn, g)
 		box:SetFlowLayoutAxis(horizontal and AnchorUtil.FlowLayoutAxis.Horizontal or AnchorUtil.FlowLayoutAxis.Vertical)
 		box:SetFlowLayoutAnchorPoint(point)
 		box:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection[hDir], AnchorUtil.FlowDirection[vDir])
-		box:AddAuraGroup(key, filter, { maxFrameCount = max, initializeFrame = IconInit(size), layout = { elementSpacing = 1 } })
+		local opts = { maxFrameCount = max, initializeFrame = IconInit(size), layout = { elementSpacing = 1 } }
+		box:AddAuraGroup(key, filter, opts)
+		if g == "def" then box:AddAuraGroup(key .. "Ext", DEF_FILTERS[2], opts) end
 		return box
 	end)
 end
@@ -647,9 +660,11 @@ local function UpdateAuras(btn)
 	c.dispel:SetShown(false)
 	c.dispelTint:Hide()
 	for _, icon in ipairs(c.buffs) do icon:Hide() end
+	for _, icon in ipairs(c.defs) do icon:Hide() end
 	IconBox(btn, "hot")
 	IconBox(btn, "buff")
 	IconBox(btn, "debuff")
+	IconBox(btn, "def")
 	local overlay = c.hots[1]:GetParent()
 	SetAuraBox(btn, "dispel", db.dispelGlow and "on" or nil, function()
 		local box = CreateFrame("AuraContainer", nil, overlay, "CustomAuraContainerTemplate")
@@ -795,7 +810,7 @@ local function OnEnter(self)
 		local first = true
 		for _, mod in ipairs(ns.MODIFIERS) do
 			for _, b in ipairs(ns.MOUSEBUTTONS) do
-				local text = ns.DescribeBinding(bindings[ns.BindingKey(mod, b)])
+				local text = ns.DescribeBinding(ns.EffectiveBinding(mod, b, bindings))
 				if text then
 					if first then GameTooltip:AddLine(" "); first = false end
 					local key = (mod ~= "" and (ns.MOD_NAMES[mod] .. " + ") or "") .. ns.BUTTON_NAMES[b]
@@ -1472,6 +1487,9 @@ local function RenderFake(f, d)
 	end
 	Fill(c.hots, FAKE_HOTS, db.showHots and db.maxHots or 0)
 	Fill(c.buffs, FAKE_BUFFS, db.showBuffs and db.maxBuffs or 0)
+	-- defensives: shown on tanks in the preview
+	local defTex = { (C_Spell.GetSpellTexture(871)), (C_Spell.GetSpellTexture(33206)), (C_Spell.GetSpellTexture(102342)), (C_Spell.GetSpellTexture(47788)) }
+	Fill(c.defs, defTex, (db.showDefs and d[3] == "TANK") and db.maxDefs or 0)
 	local debuffs = { FAKE_DEBUFF }
 	local nd = db.showDebuffs and db.maxDebuffs or 0
 	if d.dispel then debuffs = { FAKE_DISPEL[d.dispel], FAKE_DEBUFF } end

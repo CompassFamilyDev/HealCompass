@@ -33,5 +33,6 @@ Profiles.lua
 HealCompass.xml
 ClickCast.lua
 Frames.lua
+CooldownBar.lua
 Options.lua
 Minimap.lua

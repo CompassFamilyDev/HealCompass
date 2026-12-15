@@ -57,6 +57,12 @@ ns.defaults = {
 	showHots       = true,
 	maxHots        = 4,
 	hotSize        = 14,
+	-- defensive cooldowns (big and external defensives) on the frames
+	showDefs       = true,
+	maxDefs        = 2,
+	defSize        = 18,
+	defV = "TOP",       defH = "LEFT",    defDir = "RIGHT",  defX = 2,   defY = -2,
+	menuKey        = "AUTO",  -- AUTO | NONE | SHIFT | CTRL | ALT | OFF: which right click opens the unit menu
 
 	showDebuffs    = true,
 	maxDebuffs     = 3,

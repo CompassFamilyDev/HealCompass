@@ -90,6 +90,28 @@ function ns.BuildDefaultBindings()
 	return b
 end
 
+-- The unit menu (promote to leader, invite, ...) on a right click.
+-- AUTO: plain right click, unless a spell or macro sits there - then Shift + right click.
+local MENU_MOD = { NONE = "", SHIFT = "shift", CTRL = "ctrl", ALT = "alt" }
+
+function ns.MenuModifier(bindings)
+	local key = ns.db.menuKey or "AUTO"
+	if key == "OFF" then return nil end
+	if key == "AUTO" then
+		local plain = bindings["2"]
+		if plain and (plain.type == "spell" or plain.type == "macro") then return "shift" end
+		return ""
+	end
+	return MENU_MOD[key]
+end
+
+-- the binding that really applies (menu choice wins over a stored binding)
+function ns.EffectiveBinding(mod, btn, bindings)
+	bindings = bindings or ns.GetBindings()
+	if btn == 2 and mod == ns.MenuModifier(bindings) then return { type = "menu" } end
+	return bindings[ns.BindingKey(mod, btn)]
+end
+
 function ns.GetBindings()
 	local key = ns.GetSpecKey()
 	local all = ns.cdb.bindings
@@ -120,7 +142,7 @@ function ns.BuildAttributeList()
 	for _, mod in ipairs(ns.MODIFIERS) do
 		local prefix = (mod == "") and "" or (mod .. "-")
 		for _, btn in ipairs(ns.MOUSEBUTTONS) do
-			local b = useOwn and bindings[ns.BindingKey(mod, btn)] or nil
+			local b = useOwn and ns.EffectiveBinding(mod, btn, bindings) or nil
 			local sfx = Suffix(btn)
 			local tAttr, tVal = prefix .. "type" .. sfx, nil
 			local sAttr, sVal = prefix .. "spell" .. sfx, nil

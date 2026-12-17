@@ -1,5 +1,5 @@
 -- HealCompass - Cooldown bar (your own heal cooldowns)
--- Copyright (c) 2026 streamontobi. All Rights Reserved.
+-- Copyright (c) 2026 CompassFamilyDev. All Rights Reserved.
 --
 -- Shows a row of icons with the cooldowns of YOUR OWN important spells.
 -- No tracking of other players. Settings: HealCompass menu > Cooldowns.

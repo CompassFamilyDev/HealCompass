@@ -1,5 +1,5 @@
 -- HealCompass - settings window
--- Copyright (c) 2026 streamontobi. All Rights Reserved.
+-- Copyright (c) 2026 CompassFamilyDev. All Rights Reserved.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -934,7 +934,7 @@ local function BuildGeneral(page)
 	}, "bindings", 540)
 
 	Section(page, L["Info"], 0, -216)
-	Note(page, 0, -240, ("HealCompass %s  -  %s streamontobi"):format(ns.version, L["by"]))
+	Note(page, 0, -240, ("HealCompass %s  -  %s CompassFamilyDev"):format(ns.version, L["by"]))
 	Note(page, 0, -260, "/hc  -  " .. L["open settings"])
 	Note(page, 0, -278, "/hc test  -  " .. L["toggle preview"])
 	Note(page, 0, -296, "/hc unlock  |  /hc lock  -  " .. L["move frames"])

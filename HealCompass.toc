@@ -2,10 +2,10 @@
 ## Title: |cff3ddc97Heal|rCompass
 ## Notes: Clean click-heal party and raid frames. Click-casting, HoTs, dispels and heal prediction in one clear menu.
 ## Notes-deDE: Übersichtliche Klick-Heil-Rahmen für Gruppe und Schlachtzug. Klickzauber, HoTs, Dispels und Heilvorhersage in einem klaren Menü.
-## Author: streamontobi
+## Author: CompassFamilyDev
 ## Category: CompassFamily
 ## Version: @project-version@
-## X-Copyright: Copyright (c) 2026 streamontobi. All Rights Reserved.
+## X-Copyright: Copyright (c) 2026 CompassFamilyDev. All Rights Reserved.
 ## X-License: All Rights Reserved
 ## X-Category: Healer, Unit Frames
 ## IconTexture: Interface\AddOns\HealCompass\Media\Icon

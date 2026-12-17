@@ -1,5 +1,5 @@
 -- HealCompass - Core
--- Copyright (c) 2026 streamontobi. All Rights Reserved.
+-- Copyright (c) 2026 CompassFamilyDev. All Rights Reserved.
 
 local ADDON, ns = ...
 local L = ns.L

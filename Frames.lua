@@ -632,8 +632,26 @@ local function IconBox(btn, g)
 	end
 	holder:ClearAllPoints()
 	holder:SetPoint(point, overlay, point, x, y)
+	local start = point -- corner of the holder where the first icon sits
+	if g == "def" then
+		-- Defensives are two aura groups (externals + big defensives). The count
+		-- is the total: the holder is exactly "count" icons long, starts at the
+		-- chosen corner and cuts off anything the container would put into a
+		-- second row.
+		local horizontal = dir == "LEFT" or dir == "RIGHT"
+		if horizontal then
+			start = v .. (dir == "RIGHT" and "LEFT" or "RIGHT")
+		else
+			start = (dir == "DOWN" and "TOP" or "BOTTOM") .. h
+		end
+		local long = math.max(1, (max or 1) * (size + 1) - 1)
+		holder:ClearAllPoints()
+		holder:SetPoint(start, overlay, point, x, y)
+		holder:SetSize(horizontal and long or size, horizontal and size or long)
+		holder:SetClipsChildren(true)
+	end
 	local filter = g == "hot" and HOT_FILTER or g == "buff" and "HELPFUL|PLAYER"
-		or g == "def" and DEF_FILTERS[1]
+		or g == "def" and DEF_FILTERS[2]
 		or (db.onlyDispellable and DISPEL_FILTER or "HARMFUL")
 	local sig = (show and max > 0) and table.concat({ filter, max, size, point, dir }, ":") or nil
 	SetAuraBox(btn, key, sig, function()
@@ -641,14 +659,20 @@ local function IconBox(btn, g)
 		local hDir = horizontal and Cap(dir) or (h == "LEFT" and "Right" or "Left")
 		local vDir = horizontal and (v == "TOP" and "Down" or "Up") or Cap(dir)
 		local box = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
-		box:SetPoint(point, holder, point)
+		box:SetPoint(start, holder, start)
 		box:SetSize(size, size)
 		box:SetFlowLayoutAxis(horizontal and AnchorUtil.FlowLayoutAxis.Horizontal or AnchorUtil.FlowLayoutAxis.Vertical)
-		box:SetFlowLayoutAnchorPoint(point)
+		box:SetFlowLayoutAnchorPoint(start)
 		box:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection[hDir], AnchorUtil.FlowDirection[vDir])
 		local opts = { maxFrameCount = max, initializeFrame = IconInit(size), layout = { elementSpacing = 1 } }
+		-- defensives: externals first (most useful for healers), then big defensives
 		box:AddAuraGroup(key, filter, opts)
-		if g == "def" then box:AddAuraGroup(key .. "Ext", DEF_FILTERS[2], opts) end
+		if g == "def" then box:AddAuraGroup(key .. "Big", DEF_FILTERS[1], opts) end
+		-- one line only: icons must not wrap into extra rows across other frames
+		-- (for defensives the extra row is cut off by the holder, see above)
+		if box.SetFlowLayoutMaximumLineSize then
+			pcall(box.SetFlowLayoutMaximumLineSize, box, max * (size + 1))
+		end
 		return box
 	end)
 end
@@ -755,6 +779,37 @@ local function UpdatePrivateAuras(btn)
 		})
 		if ok and id then btn.paAnchors[#btn.paAnchors + 1] = id end
 	end
+end
+
+-- /hc auras: what the aura containers of the visible frames contain
+function ns.DebugAuras()
+	local shown = 0
+	for _, b in ipairs(buttons) do
+		if b.unit and b:IsVisible() and shown < 3 then
+			shown = shown + 1
+			local w, h = b:GetSize()
+			ns.Print(("%s frame %dx%d"):format(b.unit, w, h))
+			for key, box in pairs(b.auraBoxes or {}) do
+				local cur = box.current
+				local cached = 0
+				for _ in pairs(box.cache) do cached = cached + 1 end
+				if cur then
+					local ok, n, cw, ch = pcall(function()
+						local kids = { cur:GetChildren() }
+						local first = kids[1]
+						return #kids, first and first:GetWidth() or 0, first and first:GetHeight() or 0
+					end)
+					local bw, bh = cur:GetSize()
+					ns.Print(("  %s: shown=%s box %dx%d, children=%s, first %sx%s, cached=%d"):format(
+						key, tostring(cur:IsShown()), bw, bh, ok and tostring(n) or "?",
+						ok and tostring(math.floor(cw)) or "?", ok and tostring(math.floor(ch)) or "?", cached))
+				else
+					ns.Print(("  %s: off, cached=%d"):format(key, cached))
+				end
+			end
+		end
+	end
+	if shown == 0 then ns.Print("no visible frames") end
 end
 
 local function FullUpdate(btn)
@@ -1266,7 +1321,11 @@ function ns.UpdateMover()
 	local s = ns.db.scale
 	mover:ClearAllPoints()
 	mover:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (anchor:GetLeft() or 0) * s, (anchor:GetTop() or 0) * s)
-	mover:SetSize(math.max(w, 140), math.max(h, 50))
+	w, h = math.max(w, 140), math.max(h, 50)
+	mover:SetSize(w, h)
+	-- small frames: smaller text so it covers less of the names
+	mover.text:SetFontObject(h < 80 and "GameFontHighlightSmall" or "GameFontHighlight")
+	mover.text:SetWidth(w - 8)
 	mover:Show()
 end
 

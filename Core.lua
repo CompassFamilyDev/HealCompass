@@ -146,20 +146,29 @@ function ns.CancelQueued(key)
 end
 
 ------------------------------------------------------------------------
--- Hide Blizzard's own party/raid frames (out of combat, reversible by /reload)
+-- Hide Blizzard's own party/raid frames.
+-- They are NOT re-parented: those frames belong to Edit Mode, and moving
+-- them broke Edit Mode's layout loading (the Cooldown Manager vanished).
+-- A secure visibility driver keeps them hidden instead, also in combat.
 ------------------------------------------------------------------------
-local hiddenParent = CreateFrame("Frame")
-hiddenParent:Hide()
+local BLIZZ_FRAMES = { "CompactPartyFrame", "CompactRaidFrameContainer", "PartyFrame" }
 local blizzHidden = false
 
 function ns.ApplyBlizzardFrames()
-	if not ns.db.hideBlizzard or blizzHidden then return end
+	local want = ns.db.hideBlizzard and true or false
+	if want == blizzHidden then return end
 	ns.RunOutOfCombat("blizz", function()
-		for _, name in ipairs({ "CompactPartyFrame", "CompactRaidFrameContainer", "PartyFrame" }) do
+		for _, name in ipairs(BLIZZ_FRAMES) do
 			local f = _G[name]
-			if f then pcall(f.SetParent, f, hiddenParent) end
+			if f then
+				if want then
+					pcall(RegisterStateDriver, f, "visibility", "hide")
+				else
+					pcall(UnregisterStateDriver, f, "visibility")
+				end
+			end
 		end
-		blizzHidden = true
+		blizzHidden = want
 	end)
 end
 
@@ -251,6 +260,8 @@ SlashCmdList.HEALCOMPASS = function(msg)
 		ns.Print(table.concat(ns.GetProfileNames(), ", "))
 	elseif msg == "lock" or msg == "unlock" then
 		ns.SetLocked(msg == "lock")
+	elseif msg == "auras" then
+		ns.DebugAuras()
 	elseif msg == "test" then
 		ns.ToggleTestMode()
 	elseif msg == "reset" then

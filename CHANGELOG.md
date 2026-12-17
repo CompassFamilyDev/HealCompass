@@ -1,5 +1,9 @@
 # HealCompass
 
+## 1.7.2 (2026-12-17)
+
+- Author is now CompassFamilyDev / Autor ist jetzt CompassFamilyDev
+
 ## 1.7.1 (2026-12-17)
 
 - Fix Cooldown Manager, keep aura icons in one row, shared defensives count

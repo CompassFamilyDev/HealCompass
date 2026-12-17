@@ -1,5 +1,9 @@
 # HealCompass
 
+## 1.7.1 (2026-12-17)
+
+- Fix Cooldown Manager, keep aura icons in one row, shared defensives count
+
 ## 1.7.0 (2026-12-15)
 
 - Add cooldown bar, defensive cooldowns and unit menu (1.7.0)

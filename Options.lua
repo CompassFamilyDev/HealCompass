@@ -433,7 +433,7 @@ local function BuildClickCast(page)
 	OnRefresh(function() spec:SetText(L["Click-casting for"] .. " |cff" .. ns.ACCENT_HEX .. (ns.GetSpecName() or "") .. "|r") end)
 	Note(page, 0, -22, L["Click a field to pick a spell, or drag a spell from your spellbook onto it. Right-click clears a field. Bindings are saved per specialization."])
 
-	local labelW, cellW, cellH, gap = 84, 114, 30, 4
+	local labelW, cellW, cellH, gap = 100, 110, 30, 4
 	local top = -66
 	for ci, mod in ipairs(ns.MODIFIERS) do
 		local h = Text(page, ns.MOD_NAMES[mod], 12, A[1], A[2], A[3])

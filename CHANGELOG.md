@@ -1,5 +1,9 @@
 # HealCompass
 
+## 1.7.4 (2026-12-19)
+
+- Window
+
 ## 1.7.3 (2026-12-19)
 
 - Fix unit menu on Shift/Ctrl/Alt + right click, release can be GitHub-only for testing / Einheitenmenü auf Umschalt/Strg/Alt + Rechtsklick behoben, Release wahlweise nur auf GitHub zum Testen

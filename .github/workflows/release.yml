@@ -1,6 +1,8 @@
 # Manual release: Actions -> "Release" -> Run workflow.
 # Bumps the version, writes the changelog from the commit messages
-# ("English || Deutsch"), tags it and uploads the package to CurseForge and GitHub Releases.
+# ("English || Deutsch"), tags it and builds the package.
+# Tick "curseforge" to upload to CurseForge and GitHub Releases; leave it off for a GitHub-only
+# release (to test new files).
 name: Release
 
 on:
@@ -11,6 +13,10 @@ on:
         type: choice
         options: [patch, minor, major, keep]
         default: patch
+      curseforge:
+        description: "Auf CurseForge hochladen? (aus = nur GitHub-Release, zum Testen)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,10 +48,11 @@ jobs:
           git tag "${{ steps.rel.outputs.version }}"
           git push origin "HEAD:${{ github.ref_name }}" --tags
 
-      - name: Package and upload to CurseForge
+      - name: Package (CurseForge upload only if ticked)
         uses: BigWigsMods/packager@v2
         with:
           args: -p ${{ vars.CF_PROJECT_ID }}
         env:
-          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          # empty key = the packager skips CurseForge and only makes the GitHub release
+          CF_API_KEY: ${{ inputs.curseforge && secrets.CF_API_KEY || '' }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

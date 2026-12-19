@@ -112,6 +112,43 @@ function ns.EffectiveBinding(mod, btn, bindings)
 	return bindings[ns.BindingKey(mod, btn)]
 end
 
+-- Open the unit menu (leader, invite, ...) for a unit button. Called from PostClick.
+function ns.OpenUnitMenu(btn)
+	local unit = btn:GetAttribute("unit") or btn.unit
+	if not unit or not UnitExists(unit) then return end
+	local which
+	if UnitIsUnit(unit, "player") then which = "SELF"
+	elseif UnitInRaid(unit) then which = "RAID_PLAYER"
+	elseif UnitInParty(unit) then which = "PARTY"
+	else which = "PLAYER" end
+	local name, server = UnitName(unit)
+	local ok = false
+	if UnitPopup_OpenMenu then
+		ok = pcall(UnitPopup_OpenMenu, which, {
+			unit = unit, name = name, server = server, which = which,
+			guid = UnitGUID(unit), isRaidPlayer = UnitInRaid(unit) and true or nil,
+			isPlayer = UnitIsPlayer(unit), frame = btn,
+		})
+	end
+	if not ok and FriendsDropDown and ToggleDropDownMenu then
+		FriendsDropDown.displayMode = "MENU"
+		FriendsDropDown.initialize = function() UnitPopup_ShowMenu(FriendsDropDown, which, unit, name) end
+		pcall(ToggleDropDownMenu, 1, nil, FriendsDropDown, "cursor")
+	end
+end
+
+-- called after every click on a unit button
+function ns.HandleMenuClick(btn, mouseButton)
+	local n = tonumber((tostring(mouseButton):match("Button(%d)")))
+	if mouseButton == "LeftButton" then n = 1 elseif mouseButton == "RightButton" then n = 2 elseif mouseButton == "MiddleButton" then n = 3 end
+	if not n then return end
+	local mod = ""
+	if IsShiftKeyDown() then mod = "shift" elseif IsControlKeyDown() then mod = "ctrl" elseif IsAltKeyDown() then mod = "alt" end
+	if ns.db.clique and ClickCastFrames then return end
+	local b = ns.EffectiveBinding(mod, n)
+	if b and b.type == "menu" then ns.OpenUnitMenu(btn) end
+end
+
 function ns.GetBindings()
 	local key = ns.GetSpecKey()
 	local all = ns.cdb.bindings
@@ -153,7 +190,9 @@ function ns.BuildAttributeList()
 				elseif b.type == "focus" then
 					tVal = "focus"
 				elseif b.type == "menu" then
-					tVal = "togglemenu"
+					-- no secure action: the unit menu is opened in PostClick (ns.OpenUnitMenu),
+					-- which also works with modifiers where "togglemenu" did nothing
+					tVal = nil
 				elseif b.type == "spell" then
 					local name = ns.GetSpellNameSafe(b.spellID)
 					if name then tVal, sVal = "spell", name end

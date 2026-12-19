@@ -913,6 +913,7 @@ function ns.InitButton(btn)
 	btn:HookScript("OnShow", function(self) if self.unit then FullUpdate(self) end end)
 	btn:HookScript("OnEnter", OnEnter)
 	btn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+	btn:HookScript("PostClick", function(self, mouseButton) ns.HandleMenuClick(self, mouseButton) end)
 	if not InCombatLockdown() then
 		btn:RegisterForClicks("AnyUp")
 		ns.ApplyAttributesTo(btn)

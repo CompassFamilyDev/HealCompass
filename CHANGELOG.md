@@ -1,5 +1,9 @@
 # HealCompass
 
+## 1.7.5 (2026-12-24)
+
+- Updated license / Lizenz aktualisiert
+
 ## 1.7.4 (2026-12-19)
 
 - Window

@@ -1,3 +1,3 @@
-# HealCompass 1.7.4
+# HealCompass 1.7.5
 
-- Window
+- Updated license / Lizenz aktualisiert
